@@ -136,8 +136,11 @@ public class AdminService {
         productRepository.delete(product);
     }
     
-    public Page<ProductAdminResponse> getAllProducts(Pageable pageable) {
-        return productRepository.findAll(pageable).map(this::convertToAdminResponse);
+    public Page<ProductAdminResponse> getAllProducts(String search, Pageable pageable) {
+    	
+        return search != null
+        		?  productRepository.searchByStatus(null, search, pageable).map(this::convertToAdminResponse)
+        		:  productRepository.findAll(pageable).map(this::convertToAdminResponse);
     }
     
     public ProductAdminResponse getProductById(Long productId) {

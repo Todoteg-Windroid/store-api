@@ -16,10 +16,12 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     @Query("SELECT p FROM Product p WHERE p.status = 'published'")
     Page<Product> findAllPublished(Pageable pageable);
     
-    @Query("SELECT p FROM Product p WHERE p.status = 'published' AND " +
+    @Query("SELECT p FROM Product p WHERE (:status IS NULL OR p.status = :status) AND " +
            "(LOWER(p.title) LIKE LOWER(CONCAT('%', :search, '%')) OR " +
            "EXISTS (SELECT t FROM p.tags t WHERE LOWER(t.name) LIKE LOWER(CONCAT('%', :search, '%'))) OR " +
            "EXISTS (SELECT s FROM p.sizes s WHERE LOWER(s.name) LIKE LOWER(CONCAT('%', :search, '%'))) OR " +
            "EXISTS (SELECT c FROM p.colors c WHERE LOWER(c.name) LIKE LOWER(CONCAT('%', :search, '%'))))")
-    Page<Product> searchPublished(@Param("search") String search, Pageable pageable);
+    Page<Product> searchByStatus(@Param("status") String status, @Param("search") String search, Pageable pageable);
+    
+    
 }

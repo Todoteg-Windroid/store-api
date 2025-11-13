@@ -34,7 +34,7 @@ public class ProductService {
         Page<Product> products;
         
         if (search != null && !search.isEmpty()) {
-            products = productRepository.searchPublished(search, pageable);
+            products = productRepository.searchByStatus("published",search, pageable);
         } else {
             products = productRepository.findAllPublished(pageable);
         }

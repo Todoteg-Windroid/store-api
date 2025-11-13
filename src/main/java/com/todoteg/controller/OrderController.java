@@ -68,7 +68,6 @@ public class OrderController {
     
     /**
      * Manejo global de errores de formato de fecha
-     * Si el usuario envía una fecha inválida, se devuelve un mensaje claro
      */
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
     public ResponseEntity<ErrorResponse> handleDateFormatException(

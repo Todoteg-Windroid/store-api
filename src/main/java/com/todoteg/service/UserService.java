@@ -3,6 +3,8 @@ package com.todoteg.service;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,6 +39,10 @@ public class UserService {
     private final ImagesRepository imagesRepository;
     private final PasswordEncoder passwordEncoder;
     private final CloudinaryService cloudinaryService;
+    
+	public Page<UserProfile> findAllUsers(Pageable pageable) {
+		return userRepository.findAll(pageable);
+	}
     
     @Transactional
     public UserProfile createUser(UserCreateRequest request) throws Exception {

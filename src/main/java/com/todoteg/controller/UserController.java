@@ -1,5 +1,9 @@
 package com.todoteg.controller;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -9,6 +13,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.todoteg.dto.ErrorResponse;
@@ -17,6 +22,7 @@ import com.todoteg.dto.TokenResponse;
 import com.todoteg.dto.UserCreateRequest;
 import com.todoteg.dto.UserDetailResponse;
 import com.todoteg.dto.UserUpdateRequest;
+import com.todoteg.model.UserProfile;
 import com.todoteg.security.JwtUtil;
 import com.todoteg.service.AuthService;
 import com.todoteg.service.UserService;
@@ -33,6 +39,17 @@ public class UserController {
     private final UserService userService;
     private final AuthService authService;
     private final JwtUtil jwtUtil;
+    
+    
+    @GetMapping("/")
+    public ResponseEntity<Page<UserProfile>> findAllUsers(
+    		@RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(name = "page_size", defaultValue = "8") int pageSize
+    		){
+    	Pageable pageable = PageRequest.of(page, pageSize, Sort.by("name").descending());
+    	return ResponseEntity.ok(userService.findAllUsers(pageable));
+    }
     
     /**
      * POST /user/ - Crear nuevo usuario y retornar tokens JWT
