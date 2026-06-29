@@ -1,7 +1,9 @@
 package com.todoteg.dto;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
+
+import com.todoteg.model.OrderStatus;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -15,6 +17,6 @@ public class OrderDetailResponse {
     private List<ShoppingItemDTO> shopping;
     private OrderUserDTO user;
     private Double amount;
-    private LocalDate date;
-    private String status;
+    private LocalDateTime date;
+    private OrderStatus status;
 }
