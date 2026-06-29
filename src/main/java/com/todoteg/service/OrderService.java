@@ -102,8 +102,10 @@ public class OrderService {
         Account account = accountRepository.findByUserId(userId)
                 .orElseThrow(() -> new RuntimeException("Account not found"));
         
+        LocalDateTime start = startDate != null ? startDate.atStartOfDay() : null;
+        LocalDateTime end = endDate != null ? endDate.atTime(23, 59, 59) : null;
         Page<Order> orders = orderRepository.findByAccountWithFilters(
-                account.getId(), status, startDate, endDate, pageable
+                account.getId(), status, start, end, pageable
         );
         
         return orders.map(this::convertToOrderDetailResponse);
