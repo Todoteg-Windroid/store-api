@@ -14,6 +14,11 @@ import com.todoteg.dto.FavoriteProductDTO;
 import com.todoteg.dto.UserCreateRequest;
 import com.todoteg.dto.UserDetailResponse;
 import com.todoteg.dto.UserUpdateRequest;
+import com.todoteg.dto.admin.DashboardStatsDTO;
+import com.todoteg.dto.admin.UpdateUserRolesDTO;
+import com.todoteg.dto.admin.UserDetailDTO;
+import com.todoteg.exception.ResourceNotFoundException;
+import com.todoteg.mapper.UserMapper;
 import com.todoteg.model.Account;
 import com.todoteg.model.Address;
 import com.todoteg.model.DetailFavoritos;
@@ -39,6 +44,7 @@ public class UserService {
     private final ImagesRepository imagesRepository;
     private final PasswordEncoder passwordEncoder;
     private final CloudinaryService cloudinaryService;
+    private final UserMapper userMapper;
     
 	public Page<UserProfile> findAllUsers(Pageable pageable) {
 		return userRepository.findAll(pageable);
@@ -192,5 +198,86 @@ public class UserService {
         }
         
         userRepository.save(user);
+    }
+    
+    /**
+     * Buscar todos los usuarios con paginación y búsqueda opcional
+     */
+    @Transactional(readOnly = true)
+    public Page<UserProfile> findAllUsers(String search, Pageable pageable) {
+        if (search != null && !search.trim().isEmpty()) {
+            // Buscar por nombre o email
+        	System.out.println(search);
+            return userRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCase(
+                search, search, pageable
+            );
+        }
+        return userRepository.findAll(pageable);
+    }
+    
+    /**
+     * Buscar usuario por ID
+     */
+    @Transactional(readOnly = true)
+    public UserProfile findById(Long id) {
+        return userRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + id));
+    }
+
+    @Transactional(readOnly = true)
+    public UserDetailDTO findByIdAsDetailDTO(Long id) {
+        UserProfile user = userRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + id));
+        accountRepository.findByUserId(id).ifPresent(user::setAccount);
+        return userMapper.toUserDetailDTO(user);
+    }
+    
+    /**
+     * Actualizar roles de un usuario
+     */
+    @Transactional
+    public UserProfile updateUserRoles(Long id, UpdateUserRolesDTO updateDTO) {
+        UserProfile user = findById(id);
+        
+        if (updateDTO.getIsStaff() != null) {
+            user.setIsStaff(updateDTO.getIsStaff());
+        }
+        
+        if (updateDTO.getIsSuperuser() != null) {
+            user.setIsSuperuser(updateDTO.getIsSuperuser());
+        }
+        
+        if (updateDTO.getIsActive() != null) {
+            user.setIsActive(updateDTO.getIsActive());
+        }
+        
+        return userRepository.save(user);
+    }
+    
+    /**
+     * Activar/Desactivar usuario
+     */
+    @Transactional
+    public UserProfile toggleUserStatus(Long id) {
+        UserProfile user = findById(id);
+        user.setIsActive(!user.getIsActive());
+        return userRepository.save(user);
+    }
+    
+    /**
+     * Obtener estadísticas del dashboard
+     */
+    @Transactional(readOnly = true)
+    public DashboardStatsDTO getDashboardStats() {
+    	DashboardStatsDTO stats = new DashboardStatsDTO();
+        
+        stats.setTotalUsers(userRepository.count());
+        stats.setActiveUsers(userRepository.countByIsActiveTrue());
+        
+        // Si tienes OrderRepository
+        // stats.setTotalOrders(orderRepository.count());
+        // stats.setTotalRevenue(orderRepository.sumTotalAmount());
+        
+        return stats;
     }
 }
