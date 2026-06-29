@@ -1,29 +1,33 @@
 package com.todoteg.service;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.hibernate.Hibernate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.todoteg.dto.DetailProductRequest;
 import com.todoteg.dto.OrderCreateRequest;
 import com.todoteg.dto.OrderDetailResponse;
 import com.todoteg.dto.OrderUserDTO;
 import com.todoteg.dto.ShoppingItemDTO;
+import com.todoteg.exception.ResourceNotFoundException;
 import com.todoteg.model.Account;
 import com.todoteg.model.DetailOrder;
 import com.todoteg.model.Order;
+import com.todoteg.model.OrderStatus;
 import com.todoteg.model.Product;
 import com.todoteg.model.UserProfile;
 import com.todoteg.repository.AccountRepository;
 import com.todoteg.repository.DetailOrderRepository;
 import com.todoteg.repository.OrderRepository;
 import com.todoteg.repository.ProductRepository;
+import com.todoteg.repository.UserProfileRepository;
 
-import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 
 @Service
@@ -34,6 +38,10 @@ public class OrderService {
     private final DetailOrderRepository detailOrderRepository;
     private final AccountRepository accountRepository;
     private final ProductRepository productRepository;
+    private final com.todoteg.repository.ProductVariantRepository variantRepository;
+    private final UserProfileRepository userRepository;
+    private final CloudinaryService cloudinaryService;
+    private final NotificationService notificationService;
     
     @Transactional
     public void createOrder(OrderCreateRequest request) {
@@ -43,40 +51,51 @@ public class OrderService {
         Order order = new Order();
         order.setAccount(account);
         order.setAmount(request.getAmount());
-        order.setStatus(request.getStatus());
-        order.setDate(LocalDate.now());
+        order.setStatus(OrderStatus.fromString(request.getStatus()));
+        order.setDate(LocalDateTime.now());
         
         order = orderRepository.save(order);
         
         // Crear detalles de orden
         for (DetailProductRequest detail : request.getShopping()) {
-            Product product = productRepository.findById(detail.getProduct())
-                    .orElseThrow(() -> new RuntimeException("Product not found"));
+            com.todoteg.model.ProductVariant variant = variantRepository.findById(detail.getProduct())
+                    .orElseThrow(() -> new RuntimeException("Variant not found"));
             
-            if (product.getStock() < detail.getQuantity()) {
+            if (variant.getStock() < detail.getQuantity()) {
                 throw new RuntimeException(
-                    "Stock insuficiente para el producto: " + product.getTitle() + 
-                    ". Disponible: " + product.getStock() + 
+                    "Stock insuficiente para el producto: " + variant.getProduct().getTitle() + 
+                    ". Disponible: " + variant.getStock() + 
                     ", Solicitado: " + detail.getQuantity()
                 );
             }
             
-            // Actualizar stock del producto
-            int newStock = product.getStock() - detail.getQuantity();
-            product.setStock(newStock);
-            productRepository.save(product);
-            
+            // Actualizar stock de la variante
+            variant.setStock(variant.getStock() - detail.getQuantity());
+            variantRepository.save(variant);
+
+            // Extraer datos antes de salir del contexto transaccional (product es lazy)
+            Hibernate.initialize(variant.getProduct());
+            String productTitle = variant.getProduct().getTitle();
+            String variantDesc = variant.getOptions().stream()
+                    .map(opt -> opt.getValue())
+                    .reduce((a, b) -> a + " / " + b)
+                    .orElse("variante");
+            notificationService.checkAndNotifyStock(variant.getId(), productTitle, variantDesc, variant.getStock());
+
             DetailOrder detailOrder = new DetailOrder();
             detailOrder.setOrder(order);
-            detailOrder.setProduct(product);
+            detailOrder.setVariant(variant);
             detailOrder.setQuantity(detail.getQuantity());
             detailOrder.setPrice(detail.getPrice());
             
             detailOrderRepository.save(detailOrder);
         }
+
+        Long customerId = account.getUser().getId();
+        notificationService.notifyOrderCreated(order.getId(), account.getUser().getName(), order.getAmount());
     }
     
-    public Page<OrderDetailResponse> getUserOrders(Long userId, String status, 
+    public Page<OrderDetailResponse> getUserOrders(Long userId, OrderStatus status, 
                                                     LocalDate startDate, LocalDate endDate, 
                                                     Pageable pageable) {
         Account account = accountRepository.findByUserId(userId)
@@ -94,11 +113,23 @@ public class OrderService {
         
         List<ShoppingItemDTO> shoppingItems = details.stream().map(detail -> {
             ShoppingItemDTO item = new ShoppingItemDTO();
-            item.setTitle(detail.getProduct().getTitle());
-            item.setPrice(detail.getProduct().getPrice().toString());
+            item.setTitle(detail.getVariant().getProduct().getTitle());
+            item.setSlug(detail.getVariant().getProduct().getSlug());
+            
+            if (detail.getVariant().getImageUrl() != null) {
+                item.setImage(detail.getVariant().getImageUrl());
+            } else if (!detail.getVariant().getProduct().getImages().isEmpty()) {
+                item.setImage(cloudinaryService.getImageUrl(detail.getVariant().getProduct().getImages().iterator().next().getImage()));
+            }
+            
+            item.setPrice(detail.getVariant().getProduct().getPrice().toString());
             item.setQuantity(detail.getQuantity());
-            item.setSize(detail.getSize());
-            item.setColor(detail.getColor());
+            
+            String optionsStr = detail.getVariant().getOptions().stream()
+                    .map(com.todoteg.model.VariantOption::getValue)
+                    .collect(Collectors.joining(", "));
+            item.setVariantDetails(optionsStr);
+            
             item.setPriceXquantity(detail.getPrice());
             return item;
         }).collect(Collectors.toList());
@@ -120,4 +151,92 @@ public class OrderService {
         
         return response;
     }
+    
+    
+    /**
+     * Buscar todas las órdenes con filtros opcionales
+     */
+    @Transactional(readOnly = true)
+    public Page<Order> findAllOrders(String statusStr, Long userId, Pageable pageable) {
+        OrderStatus status = null;
+        if (statusStr != null && !statusStr.isEmpty() && !statusStr.equals("ALL")) {
+            status = OrderStatus.fromString(statusStr);
+        }
+
+        Page<Order> page;
+        if (status != null && userId != null) {
+            page = orderRepository.findByStatusAndAccount_User_Id(status, userId, pageable);
+        } else if (status != null) {
+            page = orderRepository.findByStatus(status, pageable);
+        } else if (userId != null) {
+            page = orderRepository.findByAccount_User_Id(userId, pageable);
+        } else {
+            page = orderRepository.findAll(pageable);
+        }
+
+        // Initialize lazy shopping collections while still inside the transaction
+        page.getContent().forEach(o -> Hibernate.initialize(o.getShopping()));
+        return page;
+    }
+    
+    /**
+     * Buscar orden por ID
+     */
+    @Transactional(readOnly = true)
+    public Order findById(Long id) {
+        Order order = orderRepository.findById(id)
+            .orElseThrow(() -> new ResourceNotFoundException("Orden no encontrada con ID: " + id));
+        // Initialize lazy collections while still inside the transaction
+        Hibernate.initialize(order.getShopping());
+        order.getShopping().forEach(detail -> {
+            Hibernate.initialize(detail.getVariant());
+            Hibernate.initialize(detail.getVariant().getOptions());
+            Hibernate.initialize(detail.getVariant().getProduct());
+            Hibernate.initialize(detail.getVariant().getProduct().getImages());
+        });
+        return order;
+    }
+    
+    /**
+     * Buscar órdenes de un usuario específico
+     */
+    @Transactional(readOnly = true)
+    public Page<Order> findOrdersByUserId(Long userId, Pageable pageable) {
+        // Verificar que el usuario existe
+        userRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException("Usuario no encontrado con ID: " + userId));
+        
+        Page<Order> page = orderRepository.findByAccount_User_Id(userId, pageable);
+        // Initialize lazy shopping collections while still inside the transaction
+        page.getContent().forEach(o -> Hibernate.initialize(o.getShopping()));
+        return page;
+    }
+    
+    /**
+     * Actualizar estado de una orden
+     */
+    @Transactional
+    public Order updateOrderStatus(Long id, String statusStr) {
+        Order order = findById(id);
+        
+        OrderStatus status;
+        try {
+            status = OrderStatus.fromString(statusStr);
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Estado inválido: " + statusStr);
+        }
+        
+        order.setStatus(status);
+        Order saved = orderRepository.save(order);
+        Hibernate.initialize(saved.getShopping());
+
+        Long customerId = saved.getAccount().getUser().getId();
+        notificationService.notifyOrderStatusChanged(saved.getId(), customerId, status);
+
+        return saved;
+    }
+    
+    // Removing unused isValidStatus method as we rely on enum valueOf
+    
+    
 }
