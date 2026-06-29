@@ -16,9 +16,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByAccountIdOrderByIdDesc(Long accountId);
     
     @Query("SELECT o FROM Order o WHERE o.account.id = :accountId AND " +
-    		"(:status IS NULL OR o.status = :status) AND " +
-           "(:startDate IS NULL OR o.date >= :startDate) AND " +
-           "(:endDate IS NULL OR o.date <= :endDate) " +
+           "(:status IS NULL OR o.status = :status) AND " +
+           "o.date >= :startDate AND o.date <= :endDate " +
            "ORDER BY o.id DESC")
     Page<Order> findByAccountWithFilters(
         @Param("accountId") Long accountId,
