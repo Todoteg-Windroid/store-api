@@ -14,8 +14,9 @@ public class ProductListDTO {
     private String image;
     private String title;
     private String slug;
-    private List<String> sizes;
-    private List<String> colors;
     private String price;
     private Integer stock;
+    private String type;
+    private boolean hasVariants;
+    private Long defaultVariantId; // ID of the single default variant (for direct add-to-cart when !hasVariants)
 }

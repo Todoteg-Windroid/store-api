@@ -3,12 +3,17 @@ package com.todoteg.model;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.Set;
+
+import java.util.Map;
+import java.util.HashMap;
 
 @Entity
 @Table(name = "store_product")
@@ -33,30 +38,27 @@ public class Product {
     @Column(unique = true, nullable = false)
     private String slug;
     
-    @Column(nullable = false)
-    private Integer stock = 1;
+    @Column(length = 10)
+    private String status = "draft";
+    
+    @Column(name = "type", length = 10, nullable = false, columnDefinition = "VARCHAR(10) DEFAULT 'product'")
+    private String type = "product";
     
     @Column(nullable = false)
     private LocalDateTime published;
     
-    @Column(length = 10)
-    private String status = "draft";
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "store_product_attributes", joinColumns = @JoinColumn(name = "product_id"))
+    @MapKeyColumn(name = "attribute_name")
+    @Column(name = "attribute_value")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Map<String, String> attributes = new HashMap<>();
     
-    @ManyToMany
-    @JoinTable(
-        name = "store_product_size",
-        joinColumns = @JoinColumn(name = "product_id"),
-        inverseJoinColumns = @JoinColumn(name = "size_id")
-    )
-    private Set<Size> sizes = new HashSet<>();
-    
-    @ManyToMany
-    @JoinTable(
-        name = "store_product_color",
-        joinColumns = @JoinColumn(name = "product_id"),
-        inverseJoinColumns = @JoinColumn(name = "color_id")
-    )
-    private Set<Color> colors = new HashSet<>();
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Set<ProductVariant> variants = new HashSet<>();
     
     @ManyToMany
     @JoinTable(
@@ -64,9 +66,13 @@ public class Product {
         joinColumns = @JoinColumn(name = "product_id"),
         inverseJoinColumns = @JoinColumn(name = "tag_id")
     )
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Set<Tag> tags = new HashSet<>();
     
     @OneToMany(mappedBy = "product", cascade = CascadeType.ALL)
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     private Set<Images> images = new HashSet<>();
     
     @PrePersist

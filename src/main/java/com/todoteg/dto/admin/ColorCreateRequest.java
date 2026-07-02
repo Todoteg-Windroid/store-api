@@ -11,4 +11,5 @@ import lombok.NoArgsConstructor;
 public class ColorCreateRequest {
     @NotBlank
     private String name;
+    private String hexCode;
 }

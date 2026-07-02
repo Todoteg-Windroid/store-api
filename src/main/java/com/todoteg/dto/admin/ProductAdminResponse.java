@@ -1,8 +1,10 @@
 package com.todoteg.dto.admin;
 
 import java.util.List;
+import java.util.Map;
 
 import com.todoteg.dto.ImageDTO;
+import com.todoteg.dto.ProductVariantDTO;
 import com.todoteg.dto.TagDTO;
 
 import lombok.AllArgsConstructor;
@@ -18,11 +20,12 @@ public class ProductAdminResponse {
     private String price;
     private String description;
     private String slug;
-    private Integer stock;
     private String status;
+    private String type;
     private String published;
-    private List<SizeDTO> sizes;
-    private List<ColorDTO> colors;
+    private Integer stock; // Stock from default variant (when no real variants)
+    private Map<String, String> attributes;
+    private List<ProductVariantDTO> variants;
     private List<TagDTO> tags;
     private List<ImageDTO> images;
 }

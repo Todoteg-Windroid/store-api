@@ -4,6 +4,11 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import com.todoteg.dto.AccountFavoritesDTO;
@@ -34,7 +39,7 @@ public class FavoriteService {
     private final CloudinaryService cloudinaryService;
     
     @Transactional
-    public void addFavorite(FavoriteCreateRequest request) {
+    public Long addFavorite(FavoriteCreateRequest request) {
         Account account = accountRepository.findById(request.getAccount())
                 .orElseThrow(() -> new RuntimeException("Account not found"));
         
@@ -47,7 +52,8 @@ public class FavoriteService {
         favorite.setDate(LocalDate.now());
         favorite.setStatus(true);
         
-        favoritosRepository.save(favorite);
+        favorite = favoritosRepository.save(favorite);
+        return favorite.getId();
     }
     
     public void removeFavorite(Long favoriteId) {
@@ -94,5 +100,32 @@ public class FavoriteService {
         accountDTO.setAddress(account.getAddress() != null ? account.getAddress().toString() : "");
         
         return new AccountFavoritesResponse(accountDTO);
+    }
+
+    /**
+     * Devuelve los favoritos del usuario autenticado de forma paginada.
+     * Cada ítem incluye id (idFa), idProducto, title, price, slug e image.
+     */
+    public Page<FavoriteProductItemDTO> getFavoritesPaged(Long accountId, int page, int pageSize) {
+        Pageable pageable = PageRequest.of(page, pageSize, Sort.by(Sort.Direction.ASC, "id"));
+        Page<DetailFavoritos> favPage = favoritosRepository.findByAccountId(accountId, pageable);
+
+        List<FavoriteProductItemDTO> items = favPage.getContent().stream().map(fav -> {
+            Product product = fav.getProduct();
+            List<Images> images = imagesRepository.findByProductId(product.getId());
+            String imageUrl = images.isEmpty() ? "" :
+                    cloudinaryService.getImageUrl(images.get(0).getImage());
+
+            FavoriteProductItemDTO item = new FavoriteProductItemDTO();
+            item.setIdFa(fav.getId());
+            item.setId(product.getId());
+            item.setName(product.getTitle());
+            item.setPrice(product.getPrice().toString());
+            item.setSlug(product.getSlug());
+            item.setImage(imageUrl);
+            return item;
+        }).collect(Collectors.toList());
+
+        return new PageImpl<>(items, pageable, favPage.getTotalElements());
     }
 }

@@ -5,6 +5,7 @@ import com.cloudinary.Cloudinary;
 import com.cloudinary.utils.ObjectUtils;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Base64;
@@ -52,6 +53,23 @@ public class CloudinaryService {
                 "folder", "uploads/images"
         ));
         
+        return (String) uploadResult.get("secure_url");
+    }
+
+    /**
+     * Sube un MultipartFile directamente a Cloudinary sin conversión a Base64
+     * @param file archivo recibido del frontend vía multipart/form-data
+     * @return URL segura de la imagen subida
+     */
+    public String uploadMultipartFile(MultipartFile file) throws IOException {
+        byte[] fileBytes = file.getBytes();
+        String publicId = "uploads/images/" + UUID.randomUUID().toString();
+
+        Map uploadResult = cloudinary.uploader().upload(fileBytes, ObjectUtils.asMap(
+                "public_id", publicId,
+                "folder", "uploads/images"
+        ));
+
         return (String) uploadResult.get("secure_url");
     }
     

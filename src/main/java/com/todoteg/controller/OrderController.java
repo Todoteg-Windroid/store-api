@@ -21,6 +21,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import com.todoteg.dto.ErrorResponse;
 import com.todoteg.dto.OrderCreateRequest;
 import com.todoteg.dto.OrderDetailResponse;
+import com.todoteg.model.OrderStatus;
 import com.todoteg.model.UserProfile;
 import com.todoteg.service.OrderService;
 
@@ -59,8 +60,13 @@ public class OrderController {
         UserProfile user = (UserProfile) authentication.getPrincipal();
         Pageable pageable = PageRequest.of(page, pageSize);
         
+        OrderStatus status = null;
+        if (statusOrder != null && !statusOrder.isEmpty() && !statusOrder.equalsIgnoreCase("ALL")) {
+            status = OrderStatus.fromString(statusOrder);
+        }
+        
         Page<OrderDetailResponse> orders = orderService.getUserOrders(
-                user.getId(), statusOrder, rangeDate_after, rangeDate_before, pageable
+                user.getId(), status, rangeDate_after, rangeDate_before, pageable
         );
         
         return ResponseEntity.ok(orders);

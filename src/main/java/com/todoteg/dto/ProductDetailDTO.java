@@ -1,6 +1,7 @@
 package com.todoteg.dto;
 
 import java.util.List;
+import java.util.Map;
 
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -14,9 +15,10 @@ public class ProductDetailDTO {
     private List<String> images;
     private String title;
     private String description;
-    private List<String> sizes;
     private List<String> tags;
-    private List<String> colors;
     private String price;
     private Integer stock;
+    private String type;
+    private Map<String, String> attributes;
+    private List<ProductVariantDTO> variants;
 }

@@ -8,7 +8,8 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class FavoriteProductItemDTO {
-    private Long id;
+    private Long idFa;   // PK de DetailFavoritos — necesario para poder eliminar
+    private Long id;     // PK del producto
     private String name;
     private String price;
     private String slug;

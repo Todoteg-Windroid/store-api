@@ -1,5 +1,7 @@
 package com.todoteg.model;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -9,12 +11,16 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
+import lombok.ToString;
 
 @Entity
 @Table(name = "store_detail_order")
-@Data
+@Getter
+@Setter
+@ToString(exclude = {"order", "variant"})
 @NoArgsConstructor
 @AllArgsConstructor
 public class DetailOrder {
@@ -25,21 +31,16 @@ public class DetailOrder {
     
     @ManyToOne
     @JoinColumn(name = "order_id", nullable = false)
+    @JsonBackReference
     private Order order;
     
     @ManyToOne
-    @JoinColumn(name = "product_id", nullable = false)
-    private Product product;
-    
+    @JoinColumn(name = "variant_id", nullable = false)
+    private ProductVariant variant;
+
     @Column(nullable = false)
     private Integer quantity = 1;
-    
-    @Column(length = 3)
-    private String size = "M";
-    
-    @Column(length = 15)
-    private String color = "Rojo";
-    
+
     @Column(nullable = false)
     private Double price = 0.0;
 }

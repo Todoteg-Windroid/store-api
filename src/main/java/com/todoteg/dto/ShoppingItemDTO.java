@@ -11,10 +11,11 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ShoppingItemDTO {
     private String title;
+    private String slug;
+    private String image;
     private String price;
     private Integer quantity;
-    private String size;
-    private String color;
+    private String variantDetails;
     
     @JsonProperty("priceXquantity")
     private Double priceXquantity;
