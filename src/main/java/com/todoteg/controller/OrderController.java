@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -72,6 +73,19 @@ public class OrderController {
         return ResponseEntity.ok(orders);
     }
     
+    /**
+     * GET /user/orders/{orderId} - Detalle de una orden del usuario autenticado.
+     * Responde 404 si la orden no existe o no pertenece al usuario.
+     */
+    @GetMapping("/orders/{orderId}")
+    public ResponseEntity<OrderDetailResponse> getUserOrderById(
+            Authentication authentication,
+            @PathVariable Long orderId) {
+
+        UserProfile user = (UserProfile) authentication.getPrincipal();
+        return ResponseEntity.ok(orderService.getUserOrderById(user.getId(), orderId));
+    }
+
     /**
      * Manejo global de errores de formato de fecha
      */

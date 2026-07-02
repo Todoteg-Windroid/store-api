@@ -81,7 +81,7 @@ public class OrderService {
                     .map(opt -> opt.getValue())
                     .reduce((a, b) -> a + " / " + b)
                     .orElse("variante");
-            notificationService.checkAndNotifyStock(variant.getId(), productTitle, variantDesc, variant.getStock());
+            notificationService.checkAndNotifyStock(variant.getProduct().getId(), variant.getId(), productTitle, variantDesc, variant.getStock());
 
             DetailOrder detailOrder = new DetailOrder();
             detailOrder.setOrder(order);
@@ -111,6 +111,25 @@ public class OrderService {
         return orders.map(this::convertToOrderDetailResponse);
     }
     
+    /**
+     * Detalle de una orden del usuario autenticado.
+     * Valida propiedad: la orden debe pertenecer a la cuenta del usuario.
+     */
+    @Transactional(readOnly = true)
+    public OrderDetailResponse getUserOrderById(Long userId, Long orderId) {
+        Account account = accountRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada para el usuario"));
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Orden no encontrada con ID: " + orderId));
+
+        if (!order.getAccount().getId().equals(account.getId())) {
+            throw new ResourceNotFoundException("Orden no encontrada con ID: " + orderId);
+        }
+
+        return convertToOrderDetailResponse(order);
+    }
+
     private OrderDetailResponse convertToOrderDetailResponse(Order order) {
         List<DetailOrder> details = detailOrderRepository.findByOrderId(order.getId());
         

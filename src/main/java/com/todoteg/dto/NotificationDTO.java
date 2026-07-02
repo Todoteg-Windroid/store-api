@@ -17,6 +17,7 @@ public class NotificationDTO {
     private String message;
     private String relatedEntityType;
     private Long relatedEntityId;
+    private Long relatedVariantId;
     private boolean read;
     private LocalDateTime createdAt;
 }

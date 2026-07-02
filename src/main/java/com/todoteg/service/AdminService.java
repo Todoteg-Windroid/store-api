@@ -199,6 +199,7 @@ public class AdminService {
         productRepository.delete(product);
     }
     
+    @Transactional(readOnly = true)
     public Page<ProductAdminResponse> getAllProducts(String search, Pageable pageable) {
         return search != null
         		?  productRepository.searchByStatus(null, search, pageable).map(this::convertToAdminResponse)
@@ -415,12 +416,16 @@ public class AdminService {
                 })
                 .collect(Collectors.toList());
         
-        // Calculate stock from default variant (variant with no options)
-        Integer defaultStock = product.getVariants().stream()
-                .filter(v -> v.getOptions().isEmpty())
-                .findFirst()
-                .map(ProductVariant::getStock)
-                .orElse(null);
+        // Products with real variants → total stock across all variants
+        // Products without real variants → stock of the default (option-less) variant
+        boolean hasRealVariants = !variantDTOs.isEmpty();
+        Integer defaultStock = hasRealVariants
+                ? product.getVariants().stream().mapToInt(ProductVariant::getStock).sum()
+                : product.getVariants().stream()
+                        .filter(v -> v.getOptions().isEmpty())
+                        .findFirst()
+                        .map(ProductVariant::getStock)
+                        .orElse(null);
         
         List<TagDTO> tagDTOs = product.getTags().stream()
                 .map(tag -> new TagDTO(tag.getId(), tag.getName(), tag.getImageURL()))

@@ -112,13 +112,14 @@ public class NotificationService {
     }
 
     /**
-     * @param variantId    ID of the variant
+     * @param productId    ID of the product that owns the variant (navigation target)
+     * @param variantId    ID of the variant whose stock changed
      * @param productTitle Product title (read from outer transaction before calling)
      * @param variantDesc  Options description (read from outer transaction before calling)
      * @param stock        Current stock after deduction
      */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void checkAndNotifyStock(Long variantId, String productTitle, String variantDesc, int stock) {
+    public void checkAndNotifyStock(Long productId, Long variantId, String productTitle, String variantDesc, int stock) {
         try {
             if (stock > lowStockThreshold) return;
 
@@ -134,12 +135,13 @@ public class NotificationService {
             List<UserProfile> admins = userRepository.findAllByIsSuperuserTrue();
             for (UserProfile admin : admins) {
                 boolean alreadyNotified = notificationRepository
-                        .existsByRecipientIdAndTypeAndRelatedEntityIdAndCreatedAtAfter(
+                        .existsByRecipientIdAndTypeAndRelatedVariantIdAndCreatedAtAfter(
                                 admin.getId(), type, variantId, oneHourAgo);
                 if (alreadyNotified) continue;
 
                 Notification notification = persist(admin, "ADMIN", type,
-                        title, message, "PRODUCT_VARIANT", variantId);
+                        title, message, "PRODUCT", productId);
+                notification.setRelatedVariantId(variantId);
                 push(admin.getId(), notification);
             }
         } catch (Exception e) {
@@ -225,6 +227,7 @@ public class NotificationService {
         dto.setMessage(n.getMessage());
         dto.setRelatedEntityType(n.getRelatedEntityType());
         dto.setRelatedEntityId(n.getRelatedEntityId());
+        dto.setRelatedVariantId(n.getRelatedVariantId());
         dto.setRead(n.isRead());
         dto.setCreatedAt(n.getCreatedAt());
         return dto;

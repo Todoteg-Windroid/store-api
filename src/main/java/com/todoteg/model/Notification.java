@@ -40,6 +40,10 @@ public class Notification {
     @Column(name = "related_entity_id")
     private Long relatedEntityId;
 
+    // Para notificaciones de stock: la variante puntual dentro del producto relacionado
+    @Column(name = "related_variant_id")
+    private Long relatedVariantId;
+
     @Column(name = "is_read", nullable = false)
     private boolean read = false;
 

@@ -16,8 +16,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     long countByRecipientIdAndReadFalse(Long recipientId);
 
-    boolean existsByRecipientIdAndTypeAndRelatedEntityIdAndCreatedAtAfter(
-            Long recipientId, NotificationType type, Long relatedEntityId, LocalDateTime after);
+    boolean existsByRecipientIdAndTypeAndRelatedVariantIdAndCreatedAtAfter(
+            Long recipientId, NotificationType type, Long relatedVariantId, LocalDateTime after);
 
     @Modifying
     @Query("UPDATE Notification n SET n.read = true WHERE n.recipient.id = :recipientId AND n.read = false")
