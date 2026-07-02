@@ -1,11 +1,9 @@
 package com.todoteg.controller;
 
-import com.todoteg.dto.NotificationDTO;
+import com.todoteg.dto.NotificationPageDTO;
 import com.todoteg.model.UserProfile;
 import com.todoteg.service.NotificationService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -35,12 +33,12 @@ public class NotificationController {
     // ── Admin endpoints ───────────────────────────────────────
 
     @GetMapping("/admin/notifications")
-    public ResponseEntity<Page<NotificationDTO>> getAdminNotifications(
+    public ResponseEntity<NotificationPageDTO> getAdminNotifications(
             @AuthenticationPrincipal UserProfile user,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(required = false) Long cursor,
+            @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(
-                notificationService.getNotifications(user.getId(), PageRequest.of(page, size)));
+                notificationService.getNotifications(user.getId(), cursor, size));
     }
 
     @GetMapping("/admin/notifications/unread-count")
@@ -71,12 +69,12 @@ public class NotificationController {
     // ── User endpoints ────────────────────────────────────────
 
     @GetMapping("/user/notifications")
-    public ResponseEntity<Page<NotificationDTO>> getUserNotifications(
+    public ResponseEntity<NotificationPageDTO> getUserNotifications(
             @AuthenticationPrincipal UserProfile user,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(required = false) Long cursor,
+            @RequestParam(defaultValue = "10") int size) {
         return ResponseEntity.ok(
-                notificationService.getNotifications(user.getId(), PageRequest.of(page, size)));
+                notificationService.getNotifications(user.getId(), cursor, size));
     }
 
     @GetMapping("/user/notifications/unread-count")

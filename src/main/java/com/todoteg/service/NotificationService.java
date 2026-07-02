@@ -4,14 +4,14 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.todoteg.dto.NotificationDTO;
+import com.todoteg.dto.NotificationPageDTO;
 import com.todoteg.model.*;
 import com.todoteg.repository.NotificationRepository;
 import com.todoteg.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -33,6 +33,12 @@ public class NotificationService {
 
     @Value("${notifications.low-stock-threshold:5}")
     private int lowStockThreshold;
+
+    @Value("${notifications.retention-days-read:30}")
+    private int retentionDaysRead;
+
+    @Value("${notifications.retention-days-unread:90}")
+    private int retentionDaysUnread;
 
     private final ConcurrentHashMap<Long, SseEmitter> emitters = new ConcurrentHashMap<>();
 
@@ -69,6 +75,22 @@ public class NotificationService {
                 emitters.remove(userId, emitter);
             }
         });
+    }
+
+    // ── Retention cleanup ──────────────────────────────────────
+
+    // Las no leídas conservan valor informativo, por eso su retención es mayor
+    @Scheduled(cron = "0 0 3 * * *")
+    @Transactional
+    public void purgeOldNotifications() {
+        int read = notificationRepository
+                .deleteReadOlderThan(LocalDateTime.now().minusDays(retentionDaysRead));
+        int unread = notificationRepository
+                .deleteUnreadOlderThan(LocalDateTime.now().minusDays(retentionDaysUnread));
+        if (read + unread > 0) {
+            log.info("[NOTIF] Retención: eliminadas {} leídas (>{}d) y {} no leídas (>{}d)",
+                    read, retentionDaysRead, unread, retentionDaysUnread);
+        }
     }
 
     // ── Business notification triggers ─────────────────────────
@@ -151,10 +173,24 @@ public class NotificationService {
 
     // ── REST operations ────────────────────────────────────────
 
-    public Page<NotificationDTO> getNotifications(Long userId, Pageable pageable) {
-        return notificationRepository
-                .findByRecipientIdOrderByCreatedAtDesc(userId, pageable)
-                .map(this::toDTO);
+    public NotificationPageDTO getNotifications(Long userId, Long cursor, int size) {
+        // Se pide size + 1 para detectar si quedan más antiguas sin una query de count
+        PageRequest limit = PageRequest.of(0, size + 1);
+        List<Notification> rows = (cursor == null)
+                ? notificationRepository.findByRecipientIdOrderByIdDesc(userId, limit)
+                : notificationRepository.findByRecipientIdAndIdLessThanOrderByIdDesc(userId, cursor, limit);
+
+        boolean hasMore = rows.size() > size;
+        List<NotificationDTO> items = rows.stream()
+                .limit(size)
+                .map(this::toDTO)
+                .toList();
+
+        return NotificationPageDTO.builder()
+                .items(items)
+                .nextCursor(hasMore ? items.get(items.size() - 1).getId() : null)
+                .hasMore(hasMore)
+                .build();
     }
 
     public long getUnreadCount(Long userId) {
