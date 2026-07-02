@@ -19,7 +19,13 @@ public class OrderCreateRequest {
     
     @NotNull
     private Double amount;
-    
+
     @NotNull
     private String status;
+
+    /**
+     * Dirección de envío elegida por el usuario. Si es null,
+     * se usa la dirección predeterminada de la cuenta.
+     */
+    private Long addressId;
 }

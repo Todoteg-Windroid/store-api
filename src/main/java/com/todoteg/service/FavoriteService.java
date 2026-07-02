@@ -17,10 +17,12 @@ import com.todoteg.dto.FavoriteCreateRequest;
 import com.todoteg.dto.FavoriteIdDTO;
 import com.todoteg.dto.FavoriteProductItemDTO;
 import com.todoteg.model.Account;
+import com.todoteg.model.Address;
 import com.todoteg.model.DetailFavoritos;
 import com.todoteg.model.Images;
 import com.todoteg.model.Product;
 import com.todoteg.repository.AccountRepository;
+import com.todoteg.repository.AddressRepository;
 import com.todoteg.repository.DetailFavoritosRepository;
 import com.todoteg.repository.ImagesRepository;
 import com.todoteg.repository.ProductRepository;
@@ -34,6 +36,7 @@ public class FavoriteService {
     
     private final DetailFavoritosRepository favoritosRepository;
     private final AccountRepository accountRepository;
+    private final AddressRepository addressRepository;
     private final ProductRepository productRepository;
     private final ImagesRepository imagesRepository;
     private final CloudinaryService cloudinaryService;
@@ -97,7 +100,9 @@ public class FavoriteService {
         accountDTO.setId(account.getId());
         accountDTO.setFavoriteID(favoriteIds);
         accountDTO.setFavorite(favoriteData);
-        accountDTO.setAddress(account.getAddress() != null ? account.getAddress().toString() : "");
+        accountDTO.setAddress(addressRepository.findFirstByAccountIdAndIsDefaultTrue(account.getId())
+                .map(Address::getFormattedAddress)
+                .orElse(""));
         
         return new AccountFavoritesResponse(accountDTO);
     }

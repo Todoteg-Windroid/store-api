@@ -53,6 +53,14 @@ public class Order {
     @Column(length = 20, nullable = false)
     private OrderStatus status = OrderStatus.PENDING;
 
+    /**
+     * Snapshot de la dirección de envío al momento de crear la orden.
+     * Se guarda como texto para que la orden sea un registro histórico
+     * inmutable, aunque el usuario edite o elimine sus direcciones después.
+     */
+    @Column(name = "shipping_address", length = 500)
+    private String shippingAddress;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL)
     @JsonIgnore
     private Set<DetailOrder> shopping = new HashSet<>();

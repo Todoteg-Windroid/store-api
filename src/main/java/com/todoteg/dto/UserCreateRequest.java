@@ -25,6 +25,6 @@ public class UserCreateRequest {
     private String phoneNumber;
     
     private AccountDTO account;
-    
-    private AddressDTO address;
+
+    private AddressRequest address;
 }

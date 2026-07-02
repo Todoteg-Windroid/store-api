@@ -15,7 +15,10 @@ public class OrderDetailDTO {
     private Double amount;
     private LocalDateTime date;
     private String status;
-    
+
+    // Snapshot de la dirección de envío al momento de la compra
+    private String shippingAddress;
+
     // Cliente que realizó la orden
     private CustomerBasicDTO customer;
     

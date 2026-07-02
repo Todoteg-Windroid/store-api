@@ -116,6 +116,7 @@ public class UserMapper {
         dto.setAmount(order.getAmount());
         dto.setDate(order.getDate());
         dto.setStatus(order.getStatus() != null ? order.getStatus().getDescription() : "Pendiente");
+        dto.setShippingAddress(order.getShippingAddress());
         
         if (order.getAccount() != null && order.getAccount().getUser() != null) {
             dto.setCustomer(toCustomerBasicDTO(order.getAccount().getUser()));
@@ -185,9 +186,14 @@ public class UserMapper {
         if (address == null) return null;
         AddressDTO dto = new AddressDTO();
         dto.setId(address.getId());
-        dto.setStreet(address.getStreet());
-        dto.setStreetNumber(address.getStreetNumber());
-        dto.setDistric(address.getDistric());
+        dto.setCountry(address.getCountry());
+        dto.setAddressLine1(address.getAddressLine1());
+        dto.setAddressLine2(address.getAddressLine2());
+        dto.setCity(address.getCity());
+        dto.setState(address.getState());
+        dto.setPostalCode(address.getPostalCode());
+        dto.setDistrict(address.getDistrict());
+        dto.setIsDefault(address.getIsDefault());
         return dto;
     }
 }

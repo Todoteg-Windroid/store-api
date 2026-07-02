@@ -12,5 +12,4 @@ public class UserUpdateRequest {
     private String password;
     private String profileImage; // Base64
     private String phoneNumber;
-    private AddressDTO address;
 }

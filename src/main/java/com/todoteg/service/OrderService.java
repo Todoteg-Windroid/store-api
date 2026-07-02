@@ -18,12 +18,14 @@ import com.todoteg.dto.OrderUserDTO;
 import com.todoteg.dto.ShoppingItemDTO;
 import com.todoteg.exception.ResourceNotFoundException;
 import com.todoteg.model.Account;
+import com.todoteg.model.Address;
 import com.todoteg.model.DetailOrder;
 import com.todoteg.model.Order;
 import com.todoteg.model.OrderStatus;
 import com.todoteg.model.Product;
 import com.todoteg.model.UserProfile;
 import com.todoteg.repository.AccountRepository;
+import com.todoteg.repository.AddressRepository;
 import com.todoteg.repository.DetailOrderRepository;
 import com.todoteg.repository.OrderRepository;
 import com.todoteg.repository.ProductRepository;
@@ -38,6 +40,7 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final DetailOrderRepository detailOrderRepository;
     private final AccountRepository accountRepository;
+    private final AddressRepository addressRepository;
     private final ProductRepository productRepository;
     private final com.todoteg.repository.ProductVariantRepository variantRepository;
     private final UserProfileRepository userRepository;
@@ -49,12 +52,26 @@ public class OrderService {
         Account account = accountRepository.findById(request.getAccount())
                 .orElseThrow(() -> new RuntimeException("Account not found"));
         
+        // Resolver dirección de envío: la elegida por el usuario o la predeterminada
+        Address shippingAddress;
+        if (request.getAddressId() != null) {
+            shippingAddress = addressRepository.findByIdAndAccountId(request.getAddressId(), account.getId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "La dirección no existe o no pertenece a la cuenta"));
+        } else {
+            shippingAddress = addressRepository.findFirstByAccountIdAndIsDefaultTrue(account.getId())
+                    .orElse(null);
+        }
+
         Order order = new Order();
         order.setAccount(account);
         order.setAmount(request.getAmount());
         order.setStatus(OrderStatus.fromString(request.getStatus()));
         order.setDate(LocalDateTime.now());
-        
+        if (shippingAddress != null) {
+            order.setShippingAddress(shippingAddress.getFormattedAddress());
+        }
+
         order = orderRepository.save(order);
         
         // Crear detalles de orden
@@ -160,8 +177,10 @@ public class OrderService {
         OrderUserDTO userDTO = new OrderUserDTO();
         userDTO.setName(user.getName());
         userDTO.setPhoneNumber(user.getPhoneNumber());
-        userDTO.setAddress(order.getAccount().getAddress() != null ? 
-                order.getAccount().getAddress().toString() : "");
+        // Snapshot inmutable tomado al crear la orden. Sin fallback a la
+        // dirección actual: una orden histórica jamás debe "cambiar" de
+        // destino. Las órdenes previas al refactor se completan vía backfill SQL.
+        userDTO.setAddress(order.getShippingAddress() != null ? order.getShippingAddress() : "");
         
         OrderDetailResponse response = new OrderDetailResponse();
         response.setId(order.getId());

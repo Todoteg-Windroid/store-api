@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.todoteg.dto.AccountInfoDTO;
+import com.todoteg.dto.AddressRequest;
 import com.todoteg.dto.FavoriteProductDTO;
 import com.todoteg.dto.UserCreateRequest;
 import com.todoteg.dto.UserDetailResponse;
@@ -52,18 +53,9 @@ public class UserService {
     
     @Transactional
     public UserProfile createUser(UserCreateRequest request) throws Exception {
-        // Validar email único
+        // Validar email único (IllegalArgumentException -> 400 con mensaje al cliente)
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new RuntimeException("Email already exists");
-        }
-        
-        // Crear Address
-        Address address = new Address();
-        if (request.getAddress() != null) {
-            address.setStreet(request.getAddress().getStreet());
-            address.setStreetNumber(request.getAddress().getStreetNumber());
-            address.setDistric(request.getAddress().getDistric());
-            address = addressRepository.save(address);
+            throw new IllegalArgumentException("Ya existe una cuenta registrada con este email");
         }
         
         // Crear UserProfile
@@ -87,20 +79,39 @@ public class UserService {
         // Crear Account
         Account account = new Account();
         account.setUser(user);
-        account.setAddress(address);
-        
+
         if (request.getAccount() != null) {
-            account.setPointsPerPurchase(request.getAccount().getPointsPerPurchase() != null ? 
+            account.setPointsPerPurchase(request.getAccount().getPointsPerPurchase() != null ?
                     request.getAccount().getPointsPerPurchase() : 0);
-            account.setIsActive(request.getAccount().getIsActive() != null ? 
+            account.setIsActive(request.getAccount().getIsActive() != null ?
                     request.getAccount().getIsActive() : true);
         } else {
             account.setPointsPerPurchase(0);
             account.setIsActive(true);
         }
-        
-        accountRepository.save(account);
-        
+
+        account = accountRepository.save(account);
+
+        // Dirección inicial opcional: queda como predeterminada.
+        // Solo se crea si vienen los campos obligatorios del formato internacional.
+        AddressRequest addressRequest = request.getAddress();
+        if (addressRequest != null
+                && addressRequest.getAddressLine1() != null && !addressRequest.getAddressLine1().isBlank()
+                && addressRequest.getCountry() != null && !addressRequest.getCountry().isBlank()
+                && addressRequest.getCity() != null && !addressRequest.getCity().isBlank()) {
+            Address address = new Address();
+            address.setAccount(account);
+            address.setCountry(addressRequest.getCountry());
+            address.setAddressLine1(addressRequest.getAddressLine1());
+            address.setAddressLine2(addressRequest.getAddressLine2());
+            address.setCity(addressRequest.getCity());
+            address.setState(addressRequest.getState());
+            address.setPostalCode(addressRequest.getPostalCode());
+            address.setDistrict(addressRequest.getDistrict());
+            address.setIsDefault(true);
+            addressRepository.save(address);
+        }
+
         return user;
     }
     
@@ -138,11 +149,21 @@ public class UserService {
         }
         
         // Construir respuesta
+        List<Address> addresses = addressRepository.findByAccountIdOrderByIsDefaultDescIdAsc(account.getId());
+
         AccountInfoDTO accountInfo = new AccountInfoDTO();
         accountInfo.setId(account.getId());
         accountInfo.setFavorite(favoriteData);
         accountInfo.setPointsPerPurchase(account.getPointsPerPurchase());
-        accountInfo.setAddress(account.getAddress() != null ? account.getAddress().toString() : "");
+        // "address" mantiene la predeterminada formateada para compatibilidad
+        accountInfo.setAddress(addresses.stream()
+                .filter(a -> Boolean.TRUE.equals(a.getIsDefault()))
+                .findFirst()
+                .map(Address::getFormattedAddress)
+                .orElse(""));
+        accountInfo.setAddresses(addresses.stream()
+                .map(userMapper::toAddressDTO)
+                .collect(Collectors.toList()));
         accountInfo.setIsActive(account.getIsActive());
         
         UserDetailResponse response = new UserDetailResponse();
@@ -177,26 +198,9 @@ public class UserService {
             String imageUrl = cloudinaryService.uploadBase64Image(request.getProfileImage());
             user.setProfileImage(imageUrl);
         }
-        
-        // Actualizar dirección si viene en la petición
-        if (request.getAddress() != null) {
-            Account account = accountRepository.findByUserId(userId)
-                    .orElseThrow(() -> new RuntimeException("Account not found"));
-            
-            Address address = account.getAddress();
-            if (address == null) {
-                address = new Address();
-            }
-            
-            address.setStreet(request.getAddress().getStreet());
-            address.setStreetNumber(request.getAddress().getStreetNumber());
-            address.setDistric(request.getAddress().getDistric());
-            addressRepository.save(address);
-            
-            account.setAddress(address);
-            accountRepository.save(account);
-        }
-        
+
+        // Las direcciones se gestionan en /user/addresses (AddressService)
+
         userRepository.save(user);
     }
     

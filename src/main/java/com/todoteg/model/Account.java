@@ -12,7 +12,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
@@ -26,7 +25,7 @@ import lombok.ToString;
 @Table(name = "store_account")
 @Getter
 @Setter
-@ToString(exclude = {"user", "favorites", "orders"})
+@ToString(exclude = {"user", "favorites", "orders", "addresses"})
 @NoArgsConstructor
 @AllArgsConstructor
 public class Account {
@@ -40,10 +39,10 @@ public class Account {
     @JsonBackReference
     private UserProfile user;
     
-    @ManyToOne
-    @JoinColumn(name = "address_id")
-    private Address address;
-    
+    @OneToMany(mappedBy = "account", cascade = CascadeType.ALL, orphanRemoval = true)
+    @JsonBackReference
+    private Set<Address> addresses = new HashSet<>();
+
     @Column(name = "points_per_purchase")
     private Integer pointsPerPurchase = 0;
     
