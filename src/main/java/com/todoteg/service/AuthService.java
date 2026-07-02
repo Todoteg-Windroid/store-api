@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import com.todoteg.dto.LoginRequest;
 import com.todoteg.dto.TokenResponse;
+import com.todoteg.exception.InvalidTokenException;
 import com.todoteg.model.UserProfile;
 import com.todoteg.repository.UserProfileRepository;
 import com.todoteg.security.JwtUtil;
@@ -37,12 +38,18 @@ public class AuthService {
     }
     
     public TokenResponse refresh(String refreshToken) {
-        String email = jwtUtil.extractUsername(refreshToken);
+        String email;
+        try {
+            email = jwtUtil.extractUsername(refreshToken);
+        } catch (Exception e) {
+            // Token expirado, malformado o con firma inválida
+            throw new InvalidTokenException("Invalid refresh token");
+        }
         UserProfile user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         
         if (!jwtUtil.validateToken(refreshToken, user)) {
-            throw new RuntimeException("Invalid refresh token");
+            throw new InvalidTokenException("Invalid refresh token");
         }
         
         String newAccessToken = jwtUtil.generateAccessToken(user, user.getId());
