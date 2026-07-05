@@ -47,6 +47,7 @@ public class OrderService {
     private final UserProfileRepository userRepository;
     private final CloudinaryService cloudinaryService;
     private final NotificationService notificationService;
+    private final ChatNotificationService chatNotificationService;
 
     /** Formas de entrega que ofrece ESTA tienda (config, separadas por coma). */
     @org.springframework.beans.factory.annotation.Value("${store.delivery-methods}")
@@ -56,9 +57,14 @@ public class OrderService {
      * Crea una orden para el usuario autenticado. La cuenta sale del JWT,
      * el precio de cada ítem se lee de la BD (nunca del cliente) y el
      * estado inicial lo decide el servidor.
+     *
+     * @param notifyCoordination si true, dispara el mensaje de chat de
+     *        coordinación (digital / a convenir). El flujo de PayPal pasa
+     *        false acá y notifica recién cuando el pago se confirma.
      */
     @Transactional
-    public Order createOrder(Long userId, OrderCreateRequest request, OrderStatus initialStatus) {
+    public Order createOrder(Long userId, OrderCreateRequest request, OrderStatus initialStatus,
+                             boolean notifyCoordination) {
         Account account = accountRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada para el usuario"));
 
@@ -152,6 +158,10 @@ public class OrderService {
         order = orderRepository.save(order);
 
         notificationService.notifyOrderCreated(order.getId(), account.getUser().getName(), order.getAmount());
+
+        if (notifyCoordination) {
+            chatNotificationService.notifyDeliveryCoordination(order);
+        }
         return order;
     }
 

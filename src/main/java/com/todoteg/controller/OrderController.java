@@ -46,7 +46,9 @@ public class OrderController {
             Authentication authentication,
             @Valid @RequestBody OrderCreateRequest request) {
         UserProfile user = (UserProfile) authentication.getPrincipal();
-        orderService.createOrder(user.getId(), request, OrderStatus.PENDING);
+        // Pay-later: la orden se coloca ya; si necesita coordinación (digital
+        // o a convenir), se abre el chat en el acto.
+        orderService.createOrder(user.getId(), request, OrderStatus.PENDING, true);
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
     

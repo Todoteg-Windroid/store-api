@@ -44,6 +44,7 @@ public class PaymentService {
     private final PayPalService payPalService;
     private final ExchangeRateService exchangeRateService;
     private final NotificationService notificationService;
+    private final ChatNotificationService chatNotificationService;
 
     /**
      * Margen cambiario (%) que el comercio suma al convertir a USD para
@@ -75,7 +76,9 @@ public class PaymentService {
             paymentRepository.save(previous);
         }
 
-        Order order = orderService.createOrder(userId, request, OrderStatus.PENDING);
+        // No notificamos al chat en la creación: la orden PayPal nace PENDING
+        // y podría no pagarse. Se notifica al confirmar el pago (completePayment).
+        Order order = orderService.createOrder(userId, request, OrderStatus.PENDING, false);
 
         BigDecimal amountBase = BigDecimal.valueOf(order.getAmount());
         // PayPal solo liquida en USD. Si la tienda ya opera en USD, se cobra
@@ -219,5 +222,8 @@ public class PaymentService {
         cartItemRepository.deleteByAccountId(order.getAccount().getId());
         notificationService.notifyOrderStatusChanged(
                 order.getId(), order.getAccount().getUser().getId(), OrderStatus.PROCESSING);
+
+        // Pago confirmado: si la entrega es digital o a convenir, abrir el chat.
+        chatNotificationService.notifyDeliveryCoordination(order);
     }
 }
