@@ -37,11 +37,16 @@ public class OrderController {
     private final OrderService orderService;
     
     /**
-     * POST /user/order/ - Crear nueva orden
+     * POST /user/order/ - Crear nueva orden ("pagar después").
+     * La cuenta sale del token y el estado siempre nace PENDING:
+     * una orden solo pasa a PROCESSING cuando un pago verificado lo confirma.
      */
     @PostMapping("/order")
-    public ResponseEntity<Void> createOrder(@Valid @RequestBody OrderCreateRequest request) {
-        orderService.createOrder(request);
+    public ResponseEntity<Void> createOrder(
+            Authentication authentication,
+            @Valid @RequestBody OrderCreateRequest request) {
+        UserProfile user = (UserProfile) authentication.getPrincipal();
+        orderService.createOrder(user.getId(), request, OrderStatus.PENDING);
         return ResponseEntity.status(HttpStatus.CREATED).build();
     }
     

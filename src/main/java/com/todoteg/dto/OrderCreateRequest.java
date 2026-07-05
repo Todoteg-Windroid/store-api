@@ -2,26 +2,24 @@ package com.todoteg.dto;
 
 import java.util.List;
 
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+/**
+ * El cliente solo indica QUÉ compra y A DÓNDE se envía.
+ * La cuenta sale del JWT, el monto se calcula desde la BD
+ * y el estado lo decide el servidor (nunca el navegador).
+ */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
 public class OrderCreateRequest {
     @NotNull
-    private Long account;
-    
-    @NotNull
+    @NotEmpty
     private List<DetailProductRequest> shopping;
-    
-    @NotNull
-    private Double amount;
-
-    @NotNull
-    private String status;
 
     /**
      * Dirección de envío elegida por el usuario. Si es null,

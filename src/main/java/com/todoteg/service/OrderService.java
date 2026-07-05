@@ -47,11 +47,16 @@ public class OrderService {
     private final CloudinaryService cloudinaryService;
     private final NotificationService notificationService;
     
+    /**
+     * Crea una orden para el usuario autenticado. La cuenta sale del JWT,
+     * el precio de cada ítem se lee de la BD (nunca del cliente) y el
+     * estado inicial lo decide el servidor.
+     */
     @Transactional
-    public void createOrder(OrderCreateRequest request) {
-        Account account = accountRepository.findById(request.getAccount())
-                .orElseThrow(() -> new RuntimeException("Account not found"));
-        
+    public Order createOrder(Long userId, OrderCreateRequest request, OrderStatus initialStatus) {
+        Account account = accountRepository.findByUserId(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada para el usuario"));
+
         // Resolver dirección de envío: la elegida por el usuario o la predeterminada
         Address shippingAddress;
         if (request.getAddressId() != null) {
@@ -65,28 +70,27 @@ public class OrderService {
 
         Order order = new Order();
         order.setAccount(account);
-        order.setAmount(request.getAmount());
-        order.setStatus(OrderStatus.fromString(request.getStatus()));
+        order.setStatus(initialStatus);
         order.setDate(LocalDateTime.now());
         if (shippingAddress != null) {
             order.setShippingAddress(shippingAddress.getFormattedAddress());
         }
 
         order = orderRepository.save(order);
-        
-        // Crear detalles de orden
+
+        double total = 0.0;
         for (DetailProductRequest detail : request.getShopping()) {
             com.todoteg.model.ProductVariant variant = variantRepository.findById(detail.getProduct())
-                    .orElseThrow(() -> new RuntimeException("Variant not found"));
-            
+                    .orElseThrow(() -> new ResourceNotFoundException("Variante no encontrada: " + detail.getProduct()));
+
             if (variant.getStock() < detail.getQuantity()) {
                 throw new RuntimeException(
-                    "Stock insuficiente para el producto: " + variant.getProduct().getTitle() + 
-                    ". Disponible: " + variant.getStock() + 
+                    "Stock insuficiente para el producto: " + variant.getProduct().getTitle() +
+                    ". Disponible: " + variant.getStock() +
                     ", Solicitado: " + detail.getQuantity()
                 );
             }
-            
+
             // Actualizar stock de la variante
             variant.setStock(variant.getStock() - detail.getQuantity());
             variantRepository.save(variant);
@@ -100,17 +104,41 @@ public class OrderService {
                     .orElse("variante");
             notificationService.checkAndNotifyStock(variant.getProduct().getId(), variant.getId(), productTitle, variantDesc, variant.getStock());
 
+            // Precio unitario desde la BD × cantidad: el cliente jamás fija precios
+            double linePrice = variant.getProduct().getPrice().doubleValue() * detail.getQuantity();
+            total += linePrice;
+
             DetailOrder detailOrder = new DetailOrder();
             detailOrder.setOrder(order);
             detailOrder.setVariant(variant);
             detailOrder.setQuantity(detail.getQuantity());
-            detailOrder.setPrice(detail.getPrice());
-            
+            detailOrder.setPrice(linePrice);
+
             detailOrderRepository.save(detailOrder);
         }
 
-        Long customerId = account.getUser().getId();
+        order.setAmount(total);
+        order = orderRepository.save(order);
+
         notificationService.notifyOrderCreated(order.getId(), account.getUser().getName(), order.getAmount());
+        return order;
+    }
+
+    /**
+     * Cancela una orden y devuelve el stock reservado. Se usa cuando el
+     * usuario abandona un checkout de pago y crea uno nuevo.
+     */
+    @Transactional
+    public void cancelOrderAndRestoreStock(Order order) {
+        if (order.getStatus() == OrderStatus.CANCELLED) return;
+        List<DetailOrder> details = detailOrderRepository.findByOrderId(order.getId());
+        for (DetailOrder detail : details) {
+            com.todoteg.model.ProductVariant variant = detail.getVariant();
+            variant.setStock(variant.getStock() + detail.getQuantity());
+            variantRepository.save(variant);
+        }
+        order.setStatus(OrderStatus.CANCELLED);
+        orderRepository.save(order);
     }
     
     public Page<OrderDetailResponse> getUserOrders(Long userId, OrderStatus status, 

@@ -44,6 +44,9 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/login", "/refresh", "/user/").permitAll()
+                        // Webhook de PayPal: llega server-to-server sin JWT;
+                        // la autenticidad se valida por firma en el controller
+                        .requestMatchers("/payments/paypal/webhook").permitAll()
                         .requestMatchers("/products/**", "/article/**", "/tags/**", "/videos/**", "/banners/**", "/collections/**", "/uploads/**").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .requestMatchers("/user/**", "/user/account/**").authenticated()
