@@ -158,6 +158,31 @@ public class PaymentService {
     }
 
     /**
+     * El cliente cerró/canceló el popup de PayPal sin pagar. Esa orden de
+     * PayPal ya no se puede retomar, así que cancelamos la orden local y
+     * devolvemos el stock en el acto (en vez de dejarla PENDING colgada).
+     */
+    @Transactional
+    public void cancelPayPalCheckout(Long userId, String paypalOrderId) {
+        Payment payment = paymentRepository.findByProviderOrderId(paypalOrderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Pago no encontrado: " + paypalOrderId));
+
+        // Propiedad: solo el dueño puede cancelar su pago
+        if (!payment.getOrder().getAccount().getUser().getId().equals(userId)) {
+            throw new ResourceNotFoundException("Pago no encontrado: " + paypalOrderId);
+        }
+
+        // Solo cancelamos pagos en vuelo: si ya está COMPLETED no se toca.
+        if (payment.getStatus() != PaymentStatus.CREATED) {
+            return;
+        }
+
+        orderService.cancelOrderAndRestoreStock(payment.getOrder());
+        payment.setStatus(PaymentStatus.CANCELLED);
+        paymentRepository.save(payment);
+    }
+
+    /**
      * Red de seguridad: PayPal nos avisa server-to-server aunque el cliente
      * haya cerrado la pestaña entre la aprobación y la captura.
      */

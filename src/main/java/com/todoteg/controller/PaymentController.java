@@ -58,6 +58,19 @@ public class PaymentController {
     }
 
     /**
+     * POST /user/payments/paypal/{paypalOrderId}/cancel - El cliente cerró el
+     * popup sin pagar. Cancela la orden y devuelve el stock.
+     */
+    @PostMapping("/user/payments/paypal/{paypalOrderId}/cancel")
+    public ResponseEntity<Void> cancelPayPalOrder(
+            Authentication authentication,
+            @PathVariable String paypalOrderId) {
+        UserProfile user = (UserProfile) authentication.getPrincipal();
+        paymentService.cancelPayPalCheckout(user.getId(), paypalOrderId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
      * POST /payments/paypal/webhook - Notificaciones server-to-server de PayPal.
      * Público (PayPal no tiene nuestro JWT), pero cada evento se valida
      * contra la API de verificación de firmas antes de procesarse.
