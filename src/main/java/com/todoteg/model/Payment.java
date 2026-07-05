@@ -54,10 +54,14 @@ public class Payment {
     @Column(name = "provider_capture_id", length = 64)
     private String providerCaptureId;
 
-    @Column(name = "amount_cop", nullable = false, precision = 12, scale = 2)
-    private BigDecimal amountCop;
+    /** Monto en la moneda base de la tienda (COP o USD según store.currency). */
+    @Column(name = "amount_base", nullable = false, precision = 12, scale = 2)
+    private BigDecimal amountBase;
 
-    /** Monto enviado a la pasarela en su moneda (USD para PayPal). */
+    @Column(name = "base_currency", length = 3)
+    private String baseCurrency;
+
+    /** Monto efectivamente cobrado por la pasarela (USD para PayPal). */
     @Column(name = "amount_charged", precision = 12, scale = 2)
     private BigDecimal amountCharged;
 

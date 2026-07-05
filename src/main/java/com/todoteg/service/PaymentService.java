@@ -52,6 +52,10 @@ public class PaymentService {
     @Value("${paypal.fx-spread-percent}")
     private BigDecimal fxSpreadPercent;
 
+    /** Moneda base de la tienda (COP o USD). Decide si hay conversión. */
+    @Value("${store.currency}")
+    private String storeCurrency;
+
     /**
      * Paso 1 del flujo: crea la orden local (PENDING, con stock reservado y
      * monto calculado desde la BD) y su espejo en PayPal. Si PayPal falla,
@@ -73,13 +77,19 @@ public class PaymentService {
 
         Order order = orderService.createOrder(userId, request, OrderStatus.PENDING);
 
-        BigDecimal amountCop = BigDecimal.valueOf(order.getAmount());
-        // TRM oficial del día (datos.gov.co) + margen cambiario del comercio
-        BigDecimal spreadFactor = BigDecimal.ONE.add(fxSpreadPercent.movePointLeft(2));
-        BigDecimal amountUsd = amountCop
-                .divide(exchangeRateService.getCopPerUsd(), 4, RoundingMode.HALF_UP)
-                .multiply(spreadFactor)
-                .setScale(2, RoundingMode.HALF_UP);
+        BigDecimal amountBase = BigDecimal.valueOf(order.getAmount());
+        // PayPal solo liquida en USD. Si la tienda ya opera en USD, se cobra
+        // directo; si opera en COP, se convierte con TRM + margen cambiario.
+        BigDecimal amountUsd;
+        if ("USD".equalsIgnoreCase(storeCurrency)) {
+            amountUsd = amountBase.setScale(2, RoundingMode.HALF_UP);
+        } else {
+            BigDecimal spreadFactor = BigDecimal.ONE.add(fxSpreadPercent.movePointLeft(2));
+            amountUsd = amountBase
+                    .divide(exchangeRateService.getCopPerUsd(), 4, RoundingMode.HALF_UP)
+                    .multiply(spreadFactor)
+                    .setScale(2, RoundingMode.HALF_UP);
+        }
         if (amountUsd.compareTo(new BigDecimal("0.01")) < 0) {
             throw new IllegalArgumentException("El monto es demasiado bajo para procesar con PayPal");
         }
@@ -91,7 +101,8 @@ public class PaymentService {
         payment.setOrder(order);
         payment.setProvider(PROVIDER_PAYPAL);
         payment.setProviderOrderId(paypalOrderId);
-        payment.setAmountCop(amountCop);
+        payment.setAmountBase(amountBase);
+        payment.setBaseCurrency(storeCurrency);
         payment.setAmountCharged(amountUsd);
         payment.setChargedCurrency("USD");
         payment.setStatus(PaymentStatus.CREATED);

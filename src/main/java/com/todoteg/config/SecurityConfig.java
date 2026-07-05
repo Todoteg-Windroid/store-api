@@ -43,7 +43,7 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/login", "/refresh", "/user/").permitAll()
+                        .requestMatchers("/login", "/refresh", "/user/", "/config").permitAll()
                         // Webhook de PayPal: llega server-to-server sin JWT;
                         // la autenticidad se valida por firma en el controller
                         .requestMatchers("/payments/paypal/webhook").permitAll()
