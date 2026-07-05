@@ -19,6 +19,7 @@ public class ProductDetailDTO {
     private String price;
     private Integer stock;
     private String type;
+    private Boolean requiresShipping;
     private Map<String, String> attributes;
     private List<ProductVariantDTO> variants;
 }

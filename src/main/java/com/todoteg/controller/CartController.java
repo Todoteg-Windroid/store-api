@@ -65,6 +65,8 @@ public class CartController {
                     .collect(Collectors.joining(", "));
             dto.put("variantDetails", optionsStr);
             dto.put("stock", item.getVariant().getStock());
+            // El checkout usa esto para decidir si pedir forma de entrega/dirección
+            dto.put("requiresShipping", item.getVariant().getProduct().getRequiresShipping());
 
             if (item.getVariant().getImageUrl() != null) {
                 dto.put("image", item.getVariant().getImageUrl());

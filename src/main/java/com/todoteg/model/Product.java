@@ -43,6 +43,14 @@ public class Product {
     
     @Column(name = "type", length = 10, nullable = false, columnDefinition = "VARCHAR(10) DEFAULT 'product'")
     private String type = "product";
+
+    /**
+     * ¿Este producto necesita saber una ubicación física para entregarse?
+     * true para bienes físicos y servicios presenciales; false para digitales
+     * o remotos (cursos, soporte remoto), que no piden dirección en el checkout.
+     */
+    @Column(name = "requires_shipping", nullable = false, columnDefinition = "boolean default true")
+    private Boolean requiresShipping = true;
     
     @Column(nullable = false)
     private LocalDateTime published;

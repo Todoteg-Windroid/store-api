@@ -19,4 +19,8 @@ public class OrderDetailResponse {
     private Double amount;
     private LocalDateTime date;
     private OrderStatus status;
+    /** Código de la forma de entrega (SHIPPING/PICKUP/TO_ARRANGE) o null si es digital. */
+    private String deliveryMethod;
+    /** Etiqueta legible de la forma de entrega, o null. */
+    private String deliveryMethodLabel;
 }

@@ -22,6 +22,7 @@ public class ProductAdminResponse {
     private String slug;
     private String status;
     private String type;
+    private Boolean requiresShipping;
     private String published;
     private Integer stock; // Stock from default variant (when no real variants)
     private Map<String, String> attributes;

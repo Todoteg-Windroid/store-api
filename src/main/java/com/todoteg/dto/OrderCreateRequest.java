@@ -26,4 +26,10 @@ public class OrderCreateRequest {
      * se usa la dirección predeterminada de la cuenta.
      */
     private Long addressId;
+
+    /**
+     * Forma de entrega elegida (SHIPPING/PICKUP/TO_ARRANGE). Puede ser null
+     * si el carrito es 100% digital; el servidor valida la coherencia.
+     */
+    private String deliveryMethod;
 }

@@ -62,6 +62,7 @@ public class AdminService {
         product.setSlug(request.getSlug());
         product.setStatus(request.getStatus() != null ? request.getStatus() : "draft");
         product.setType(request.getType() != null ? request.getType() : "product");
+        product.setRequiresShipping(request.getRequiresShipping() != null ? request.getRequiresShipping() : Boolean.TRUE);
         product.setPublished(LocalDateTime.now());
         
         if (request.getAttributes() != null) {
@@ -119,6 +120,9 @@ public class AdminService {
         }
         if (request.getType() != null) {
             product.setType(request.getType());
+        }
+        if (request.getRequiresShipping() != null) {
+            product.setRequiresShipping(request.getRequiresShipping());
         }
         if (request.getAttributes() != null) {
             product.getAttributes().clear();
@@ -439,6 +443,7 @@ public class AdminService {
         response.setSlug(product.getSlug());
         response.setStatus(product.getStatus());
         response.setType(product.getType());
+        response.setRequiresShipping(product.getRequiresShipping());
         response.setPublished(product.getPublished().toString());
         response.setAttributes(product.getAttributes());
         response.setStock(defaultStock);

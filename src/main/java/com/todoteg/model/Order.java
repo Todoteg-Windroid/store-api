@@ -54,6 +54,14 @@ public class Order {
     private OrderStatus status = OrderStatus.PENDING;
 
     /**
+     * Forma de entrega elegida. Null cuando la orden es 100% digital
+     * (no hay nada que entregar físicamente).
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "delivery_method", length = 20)
+    private DeliveryMethod deliveryMethod;
+
+    /**
      * Snapshot de la dirección de envío al momento de crear la orden.
      * Se guarda como texto para que la orden sea un registro histórico
      * inmutable, aunque el usuario edite o elimine sus direcciones después.

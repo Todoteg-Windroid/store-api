@@ -32,7 +32,13 @@ public class ProductCreateRequest {
     @NotNull(message = "type is required")
     @Pattern(regexp = "product|service", message = "type must be 'product' or 'service'")
     private String type;
-    
+
+    /**
+     * ¿Requiere entrega física (dirección)? Default true si no se envía.
+     * false para productos digitales o servicios remotos.
+     */
+    private Boolean requiresShipping;
+
     private Integer stock; // Used when no variants are provided (default variant)
     
     private Map<String, String> attributes;

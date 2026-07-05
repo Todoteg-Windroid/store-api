@@ -19,6 +19,7 @@ import com.todoteg.dto.ShoppingItemDTO;
 import com.todoteg.exception.ResourceNotFoundException;
 import com.todoteg.model.Account;
 import com.todoteg.model.Address;
+import com.todoteg.model.DeliveryMethod;
 import com.todoteg.model.DetailOrder;
 import com.todoteg.model.Order;
 import com.todoteg.model.OrderStatus;
@@ -46,7 +47,11 @@ public class OrderService {
     private final UserProfileRepository userRepository;
     private final CloudinaryService cloudinaryService;
     private final NotificationService notificationService;
-    
+
+    /** Formas de entrega que ofrece ESTA tienda (config, separadas por coma). */
+    @org.springframework.beans.factory.annotation.Value("${store.delivery-methods}")
+    private String deliveryMethodsConfig;
+
     /**
      * Crea una orden para el usuario autenticado. La cuenta sale del JWT,
      * el precio de cada ítem se lee de la BD (nunca del cliente) y el
@@ -57,21 +62,46 @@ public class OrderService {
         Account account = accountRepository.findByUserId(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Cuenta no encontrada para el usuario"));
 
-        // Resolver dirección de envío: la elegida por el usuario o la predeterminada
-        Address shippingAddress;
-        if (request.getAddressId() != null) {
-            shippingAddress = addressRepository.findByIdAndAccountId(request.getAddressId(), account.getId())
-                    .orElseThrow(() -> new ResourceNotFoundException(
-                            "La dirección no existe o no pertenece a la cuenta"));
+        // Pre-cargar variantes para saber si el carrito necesita entrega física
+        // ANTES de tocar stock o crear la orden (así la validación falla limpio).
+        List<com.todoteg.model.ProductVariant> variants = new java.util.ArrayList<>();
+        boolean cartRequiresShipping = false;
+        for (DetailProductRequest detail : request.getShopping()) {
+            com.todoteg.model.ProductVariant variant = variantRepository.findById(detail.getProduct())
+                    .orElseThrow(() -> new ResourceNotFoundException("Variante no encontrada: " + detail.getProduct()));
+            variants.add(variant);
+            if (Boolean.TRUE.equals(variant.getProduct().getRequiresShipping())) {
+                cartRequiresShipping = true;
+            }
+        }
+
+        // Resolver y validar la forma de entrega contra el contenido del carrito.
+        DeliveryMethod deliveryMethod = DeliveryMethod.fromString(request.getDeliveryMethod());
+        Address shippingAddress = null;
+        if (cartRequiresShipping) {
+            if (deliveryMethod == null) {
+                throw new IllegalArgumentException("Elegí una forma de entrega para tu pedido.");
+            }
+            if (!offeredDeliveryMethods().contains(deliveryMethod)) {
+                throw new IllegalArgumentException("La tienda no ofrece esa forma de entrega.");
+            }
+            // Solo el envío a domicilio necesita dirección; el resto se coordina.
+            if (deliveryMethod.requiresAddress()) {
+                shippingAddress = resolveAddress(request.getAddressId(), account.getId());
+                if (shippingAddress == null) {
+                    throw new IllegalArgumentException("Seleccioná una dirección de envío para tu pedido.");
+                }
+            }
         } else {
-            shippingAddress = addressRepository.findFirstByAccountIdAndIsDefaultTrue(account.getId())
-                    .orElse(null);
+            // Carrito 100% digital: no hay nada que entregar físicamente.
+            deliveryMethod = null;
         }
 
         Order order = new Order();
         order.setAccount(account);
         order.setStatus(initialStatus);
         order.setDate(LocalDateTime.now());
+        order.setDeliveryMethod(deliveryMethod);
         if (shippingAddress != null) {
             order.setShippingAddress(shippingAddress.getFormattedAddress());
         }
@@ -79,9 +109,10 @@ public class OrderService {
         order = orderRepository.save(order);
 
         double total = 0.0;
-        for (DetailProductRequest detail : request.getShopping()) {
-            com.todoteg.model.ProductVariant variant = variantRepository.findById(detail.getProduct())
-                    .orElseThrow(() -> new ResourceNotFoundException("Variante no encontrada: " + detail.getProduct()));
+        List<DetailProductRequest> details = request.getShopping();
+        for (int i = 0; i < variants.size(); i++) {
+            com.todoteg.model.ProductVariant variant = variants.get(i);
+            DetailProductRequest detail = details.get(i);
 
             if (variant.getStock() < detail.getQuantity()) {
                 throw new RuntimeException(
@@ -122,6 +153,25 @@ public class OrderService {
 
         notificationService.notifyOrderCreated(order.getId(), account.getUser().getName(), order.getAmount());
         return order;
+    }
+
+    /** Resuelve la dirección elegida (validando propiedad) o la predeterminada. */
+    private Address resolveAddress(Long addressId, Long accountId) {
+        if (addressId != null) {
+            return addressRepository.findByIdAndAccountId(addressId, accountId)
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            "La dirección no existe o no pertenece a la cuenta"));
+        }
+        return addressRepository.findFirstByAccountIdAndIsDefaultTrue(accountId).orElse(null);
+    }
+
+    /** Métodos de entrega que la tienda ofrece, parseados desde configuración. */
+    private java.util.Set<DeliveryMethod> offeredDeliveryMethods() {
+        return java.util.Arrays.stream(deliveryMethodsConfig.split(","))
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .map(DeliveryMethod::fromString)
+                .collect(Collectors.toSet());
     }
 
     /**
@@ -217,6 +267,10 @@ public class OrderService {
         response.setAmount(order.getAmount());
         response.setDate(order.getDate());
         response.setStatus(order.getStatus());
+        if (order.getDeliveryMethod() != null) {
+            response.setDeliveryMethod(order.getDeliveryMethod().name());
+            response.setDeliveryMethodLabel(order.getDeliveryMethod().getDescription());
+        }
         
         return response;
     }

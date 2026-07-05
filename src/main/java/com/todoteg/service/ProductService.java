@@ -213,6 +213,7 @@ public class ProductService {
         dto.setPrice(product.getPrice().toString());
         dto.setStock(product.getVariants().stream().mapToInt(com.todoteg.model.ProductVariant::getStock).sum());
         dto.setType(product.getType());
+        dto.setRequiresShipping(product.getRequiresShipping());
         dto.setAttributes(product.getAttributes());
         dto.setVariants(variants);
         
